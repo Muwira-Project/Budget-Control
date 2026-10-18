@@ -75,6 +75,16 @@ class Index extends Component
         return app(PayableService::class)->paginate($project, $this->statusFilter !== '' ? $this->statusFilter : null, $this->agingFilter !== '' ? $this->agingFilter : null, $this->perPage);
     }
 
+    #[Computed]
+    public function payablesSummary(): array
+    {
+        return app(PayableService::class)->getSummary(
+            $this->projectId,
+            $this->statusFilter !== '' ? $this->statusFilter : null,
+            $this->agingFilter !== '' ? $this->agingFilter : null
+        );
+    }
+
     /**
      * The projects available for filtering.
      */

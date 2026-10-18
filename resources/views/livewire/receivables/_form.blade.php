@@ -52,6 +52,18 @@
         </div>
     </div>
 
+    <div>
+        <x-input-label for="akun_id" :value="__('Akun Pendapatan (COA, optional)')" />
+        <select id="akun_id" wire:model="akunId" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+            <option value="">-- Pilih saat pembayaran AR --</option>
+            @foreach ($this->akuns as $akun)
+                <option value="{{ $akun->id }}">{{ $akun->kode_akun }} - {{ $akun->nama_akun }}</option>
+            @endforeach
+        </select>
+        <p class="mt-1 text-xs text-gray-500">Jika dikosongkan, Akun wajib dipilih saat mencatat penerimaan AR.</p>
+        <x-input-error :messages="$errors->get('akun_id')" class="mt-2" />
+    </div>
+
     <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <div>
             <x-input-label for="jatuh_tempo" :value="__('Due Date (optional)')" />
@@ -62,7 +74,7 @@
         <div>
             <x-input-label for="nominal" :value="__('Amount (Rp)')" />
             <x-text-input id="nominal" class="mt-1 block w-full" type="text" wire:model="nominal" placeholder="e.g. 500000000" required />
-            <p class="mt-1 text-xs text-gray-500">Defaults to the project contract value (tax included).</p>
+            <p class="mt-1 text-xs text-gray-500">Masukkan nominal tagihan secara manual. Nilai tidak otomatis mengikuti nilai kontrak proyek.</p>
             <x-input-error :messages="$errors->get('nominal')" class="mt-2" />
         </div>
     </div>
@@ -97,6 +109,7 @@
         <x-input-error :messages="$errors->get('keterangan')" class="mt-2" />
     </div>
 
+    @if ($this->showCashflowOptions)
     <div class="mt-6 p-4 bg-gray-50 rounded-lg border">
         <h4 class="font-medium text-gray-800">Buat Cashflow Terkait (Opsional)</h4>
         <p class="mt-1 text-sm text-gray-600">Centang untuk membuat entri Cash In (Pendapatan) yang terhubung ke Receivable ini.</p>
@@ -121,4 +134,5 @@
             </div>
         </div>
     </div>
+    @endif
 </div>

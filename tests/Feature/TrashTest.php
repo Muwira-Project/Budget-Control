@@ -115,6 +115,30 @@ class TrashTest extends TestCase
         $this->assertDatabaseHas('cashflows', ['payment_id' => $payment->id, 'deleted_at' => null]);
     }
 
+    public function test_trash_restore_linked_cashflow_also_restores_its_payment(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $receivable = Receivable::factory()->create(['nominal' => 100000000, 'nominal_dibayar' => 0]);
+        $payment = app(PaymentService::class)->createForReceivable($receivable, [
+            'tanggal' => '2026-07-20',
+            'nominal' => 40000000,
+        ]);
+
+        app(PaymentService::class)->delete($payment);
+
+        $cashflow = \App\Models\Cashflow::onlyTrashed()->where('payment_id', $payment->id)->firstOrFail();
+
+        Livewire::actingAs($admin)
+            ->test(TrashIndex::class)
+            ->set('tab', 'cashflows')
+            ->call('restore', $cashflow->id)
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('payments', ['id' => $payment->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('cashflows', ['id' => $cashflow->id, 'deleted_at' => null]);
+        $this->assertSame(40000000.0, (float) $receivable->fresh()->nominal_dibayar);
+    }
+
     public function test_trash_restore_payment_restores_paid_amount_on_receivable(): void
     {
         $admin = User::factory()->admin()->create();

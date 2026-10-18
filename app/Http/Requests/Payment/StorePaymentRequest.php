@@ -24,6 +24,13 @@ class StorePaymentRequest extends FormRequest
         return [
             'tanggal' => ['required', 'date'],
             'nominal' => ['required', 'numeric', 'gt:0'],
+            'discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'tax_withheld_amount' => ['nullable', 'numeric', 'min:0'],
+            'adjustments' => ['nullable', 'array', 'max:20'],
+            'adjustments.*.jenis' => ['required', 'in:discount,tax,other'],
+            'adjustments.*.nominal' => ['required', 'numeric', 'gt:0'],
+            'adjustments.*.akun_id' => ['nullable', 'integer', 'exists:akuns,id'],
+            'adjustments.*.keterangan' => ['nullable', 'string', 'max:1000'],
             'keterangan' => ['nullable', 'string', 'max:1000'],
         ];
     }

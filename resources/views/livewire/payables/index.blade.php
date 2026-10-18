@@ -119,7 +119,7 @@
                                         </td>
                                         <td class="px-6 py-4 text-right whitespace-nowrap">
                                             <x-action-buttons :edit-href="auth()->user()->isAdmin() ? route('payables.edit', $payable) : null" :delete-id="auth()->user()->isAdmin() ? $payable->id : null">
-                                                <a href="{{ route('payables.pay', $payable) }}" wire:navigate title="Pay"
+                                                <a href="{{ route('cashflows.create', ['mode' => 'keluar', 'payable_id' => $payable->id]) }}" wire:navigate title="Record Cash Out"
                                                     class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition hover:border-green-300 hover:bg-green-50 hover:text-green-600">
                                                     <x-icon name="banknotes" class="h-4 w-4" />
                                                 </a>
@@ -134,6 +134,29 @@
                         <x-pagination-footer :paginator="$this->payables" />
                     </div>
                 @endif
+
+                @php($summary = $this->payablesSummary)
+                <div class="border-t border-gray-200 bg-gray-50 p-4">
+                    <h3 class="mb-3 text-sm font-semibold text-gray-900">AP Summary</h3>
+                    <div class="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+                        <div>
+                            <p class="text-gray-500">Invoices</p>
+                            <p class="font-semibold text-gray-900">{{ $summary['count'] }}</p>
+                        </div>
+                        <div>
+                            <p class="text-gray-500">Nominal</p>
+                            <p class="font-semibold text-gray-900">{{ format_idr($summary['nominal']) }}</p>
+                        </div>
+                        <div>
+                            <p class="text-gray-500">Paid</p>
+                            <p class="font-semibold text-green-700">{{ format_idr($summary['paid']) }}</p>
+                        </div>
+                        <div>
+                            <p class="text-gray-500">Outstanding</p>
+                            <p class="font-semibold text-red-700">{{ format_idr($summary['outstanding']) }}</p>
+                        </div>
+                    </div>
+                </div>
             </div>
         </x-confirm-modal>
     </div>

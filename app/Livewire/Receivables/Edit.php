@@ -3,6 +3,8 @@
 namespace App\Livewire\Receivables;
 
 use App\Http\Requests\Receivable\UpdateReceivableRequest;
+use App\Enums\JenisAkun;
+use App\Models\Akun;
 use App\Models\MasterItem;
 use App\Models\MasterType;
 use App\Models\Project;
@@ -24,6 +26,8 @@ class Edit extends Component
 
     public ?int $pihakItemId = null;
 
+    public ?int $akunId = null;
+
     public string $tanggal = '';
 
     public string $nomorInvoice = '';
@@ -33,6 +37,8 @@ class Edit extends Component
     public string $nominal = '';
 
     public ?string $keterangan = null;
+
+    public bool $showCashflowOptions = false;
 
     /**
      * Load the receivable being edited.
@@ -45,6 +51,7 @@ class Edit extends Component
         $this->projectId = $receivable->project_id;
         $this->pihakTypeId = $receivable->pihak_type_id;
         $this->pihakItemId = $receivable->pihak_item_id;
+        $this->akunId = $receivable->akun_id;
         $this->tanggal = $receivable->tanggal->format('Y-m-d');
         $this->nomorInvoice = $receivable->nomor_invoice ?? '';
         $this->jatuhTempo = $receivable->jatuh_tempo?->format('Y-m-d') ?? '';
@@ -62,6 +69,7 @@ class Edit extends Component
                 'project_id' => ! empty($this->projectId) ? (int) $this->projectId : null,
                 'pihak_type_id' => $this->pihakTypeId,
                 'pihak_item_id' => $this->pihakItemId,
+                'akun_id' => $this->akunId,
                 'tanggal' => $this->tanggal,
                 'nomor_invoice' => $this->nomorInvoice !== '' ? $this->nomorInvoice : null,
                 'jatuh_tempo' => $this->jatuhTempo !== '' ? $this->jatuhTempo : null,
@@ -145,6 +153,15 @@ class Edit extends Component
             ->where('aktif', true)
             ->where(fn ($query) => $query->where('flag_ar', true)->orWhereNull('flag_ar'))
             ->orderBy('nama')
+            ->get();
+    }
+
+    #[Computed]
+    public function akuns()
+    {
+        return Akun::query()
+            ->where('jenis_akun', JenisAkun::Pendapatan)
+            ->orderBy('kode_akun')
             ->get();
     }
 

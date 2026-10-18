@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Projects;
 
-use App\Enums\ProjectJenis;
 use App\Enums\ProjectStatus;
 use App\Http\Requests\Project\StoreProjectRequest;
 use App\Models\MasterItem;
@@ -33,8 +32,6 @@ class Create extends Component
 
     public ?string $periode = null;
 
-    public string $jenis = 'barang';
-
     public ?string $qty = null;
 
     public ?string $satuan = null;
@@ -48,14 +45,6 @@ class Create extends Component
     public ?string $targetSelesai = null;
 
     public string $status = 'draft';
-
-    /**
-     * Keep the tax rate in sync with the project type (11% PPN for goods, 2% for services).
-     */
-    public function updatedJenis(): void
-    {
-        $this->pajak = (string) ProjectJenis::from($this->jenis)->pajakDefault();
-    }
 
     /**
      * Validate status transition when status changes.
@@ -90,7 +79,6 @@ class Create extends Component
                 'project_category_id' => $this->projectCategoryId,
                 'sub_work' => $this->subWork,
                 'periode' => $this->periode,
-                'jenis' => $this->jenis,
                 'qty' => $this->qty !== null && $this->qty !== '' ? $this->qty : null,
                 'satuan' => $this->satuan,
                 'harga_satuan' => $this->hargaSatuan !== null && $this->hargaSatuan !== '' ? $this->hargaSatuan : null,

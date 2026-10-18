@@ -74,9 +74,33 @@
                                                 Payable: {{ $payment->payable->pihak ?? ($payment->payable->project?->kode ?? 'Non-Project') }}
                                             @endif
                                         </td>
-                                        <td class="px-6 py-4 text-gray-500">{{ $payment->keterangan }}</td>
+                                        <td class="px-6 py-4 text-gray-500">
+                                            {{ $payment->keterangan }}
+                                            @foreach ($payment->adjustments as $adjustment)
+                                                <div class="mt-1 text-xs text-slate-600">
+                                                    {{ $adjustment->jenis->label() }}: {{ format_idr($adjustment->nominal) }}
+                                                    @if ($adjustment->akun)
+                                                        · {{ $adjustment->akun->kode_akun }}
+                                                    @endif
+                                                    {{ $adjustment->keterangan ? '· '.$adjustment->keterangan : '' }}
+                                                </div>
+                                            @endforeach
+                                            @if ($payment->adjustments->isEmpty() && ((float) $payment->discount_amount > 0 || (float) $payment->tax_withheld_amount > 0))
+                                                <div class="mt-1 text-xs text-slate-600">
+                                                    @if ((float) $payment->discount_amount > 0)
+                                                        Diskon: {{ format_idr($payment->discount_amount) }}
+                                                    @endif
+                                                    @if ((float) $payment->tax_withheld_amount > 0)
+                                                        Pajak: {{ format_idr($payment->tax_withheld_amount) }}
+                                                    @endif
+                                                </div>
+                                            @endif
+                                        </td>
                                         <td class="px-6 py-4 text-right font-medium {{ $payment->jenis->value === 'masuk' ? 'text-green-600' : 'text-red-600' }}">
                                             {{ $payment->jenis->value === 'masuk' ? '+' : '-' }}{{ format_idr($payment->nominal) }}
+                                            @if ($payment->applied_amount > (float) $payment->nominal)
+                                                <div class="mt-1 text-xs font-normal text-gray-500">Total pelunasan {{ format_idr($payment->applied_amount) }}</div>
+                                            @endif
                                         </td>
                                         <td class="px-6 py-4">
                                             <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ match ($payment->status->value) {

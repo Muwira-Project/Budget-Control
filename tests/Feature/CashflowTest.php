@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Livewire\Cashflows\Create as CreateCashflow;
 use App\Livewire\Cashflows\Index as IndexCashflow;
+use App\Models\Akun;
 use App\Models\Cashflow;
 use App\Models\Payment;
 use App\Models\User;
@@ -31,6 +32,23 @@ class CashflowTest extends TestCase
             ->assertOk();
     }
 
+    public function test_index_page_handles_cashflow_with_deleted_payment(): void
+    {
+        $user = User::factory()->admin()->create();
+        $payment = Payment::factory()->create();
+        Cashflow::factory()->create([
+            'jenis' => 'masuk',
+            'sumber' => 'pelunasan_ar',
+            'payment_id' => $payment->id,
+        ]);
+        $payment->delete();
+
+        $this->actingAs($user)
+            ->get(route('cashflows.index'))
+            ->assertOk()
+            ->assertSee('Settlement unavailable');
+    }
+
     public function test_index_page_renders_with_legacy_payment_request_sumber(): void
     {
         $user = User::factory()->admin()->create();
@@ -50,11 +68,13 @@ class CashflowTest extends TestCase
     public function test_manual_cash_in_can_be_created(): void
     {
         $user = User::factory()->create();
+        $akun = Akun::factory()->create(['jenis_akun' => 'pendapatan']);
 
         Livewire::actingAs($user)
             ->test(CreateCashflow::class)
             ->set('tanggal', '2026-07-05')
             ->set('nominal', '250000000')
+            ->set('akunId', $akun->id)
             ->set('keterangan', 'Pendapatan termin 1')
             ->call('save')
             ->assertHasNoErrors()
@@ -65,6 +85,7 @@ class CashflowTest extends TestCase
             'sumber' => 'pendapatan',
             'nominal' => 250000000,
             'status' => 'posted',
+            'akun_id' => $akun->id,
         ]);
     }
 

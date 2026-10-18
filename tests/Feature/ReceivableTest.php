@@ -3,7 +3,12 @@
 namespace Tests\Feature;
 
 use App\Livewire\Receivables\Create as CreateReceivable;
+use App\Livewire\Receivables\Edit as EditReceivable;
 use App\Livewire\Receivables\Index as IndexReceivable;
+use App\Enums\JenisAkun;
+use App\Models\Akun;
+use App\Models\Cashflow;
+use App\Models\Payment;
 use App\Models\Project;
 use App\Models\Receivable;
 use App\Models\User;
@@ -30,6 +35,61 @@ class ReceivableTest extends TestCase
         $this->actingAs($user)
             ->get(route('receivables.index'))
             ->assertOk();
+    }
+
+    public function test_edit_page_renders_without_cashflow_creation_fields(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $receivable = Receivable::factory()->create();
+
+        Livewire::actingAs($admin)
+            ->test(EditReceivable::class, ['receivable' => $receivable])
+            ->assertSee('Edit Receivable')
+            ->assertDontSee('createCashflow');
+    }
+
+    public function test_assigning_income_account_to_receivable_maps_older_unmapped_partial_receipts(): void
+    {
+        $receivable = Receivable::factory()->create(['akun_id' => null, 'nominal' => 100000, 'nominal_dibayar' => 20000]);
+        $akun = Akun::factory()->create(['jenis_akun' => JenisAkun::Pendapatan]);
+        $payment = Payment::factory()->create([
+            'receivable_id' => $receivable->id,
+            'payable_id' => null,
+            'nominal' => 20000,
+        ]);
+        $cashflow = Cashflow::factory()->create([
+            'jenis' => 'masuk',
+            'sumber' => 'pelunasan_ar',
+            'payment_id' => $payment->id,
+            'akun_id' => null,
+            'nominal' => 20000,
+        ]);
+
+        app(ReceivableService::class)->update($receivable, [
+            'project_id' => $receivable->project_id,
+            'akun_id' => $akun->id,
+            'tanggal' => $receivable->tanggal->format('Y-m-d'),
+            'nominal' => 100000,
+            'keterangan' => $receivable->keterangan,
+        ]);
+
+        $this->assertSame($akun->id, $cashflow->fresh()->akun_id);
+    }
+
+    public function test_ar_summary_includes_nonproject_invoices_and_applies_status_filter(): void
+    {
+        $partialProject = Receivable::factory()->create(['nominal' => 100000, 'nominal_dibayar' => 25000]);
+        Receivable::factory()->create(['project_id' => null, 'nominal' => 200000, 'nominal_dibayar' => 50000]);
+        Receivable::factory()->create(['nominal' => 300000, 'nominal_dibayar' => 0]);
+
+        $summary = app(ReceivableService::class)->getArSummary(status: 'sebagian');
+
+        $this->assertSame(2, $summary['grand_total']['count']);
+        $this->assertSame(300000.0, $summary['grand_total']['nominal']);
+        $this->assertSame(75000.0, $summary['grand_total']['paid']);
+        $this->assertSame(225000.0, $summary['grand_total']['outstanding']);
+        $this->assertSame(1, $summary['nonproject']['count']);
+        $this->assertSame(1, $summary['inprogress']['count']);
     }
 
     public function test_receivable_is_auto_created_when_project_completed(): void
@@ -71,6 +131,29 @@ class ReceivableTest extends TestCase
             ->assertRedirect(route('receivables.index'));
 
         $this->assertDatabaseHas('receivables', ['project_id' => $project->id, 'nominal' => 250000000]);
+    }
+
+    public function test_selecting_project_does_not_auto_fill_receivable_amount(): void
+    {
+        $project = Project::factory()->create([
+            'qty' => 10,
+            'harga_satuan' => 1000000,
+            'pajak' => 11,
+        ]);
+
+        Livewire::actingAs(User::factory()->create())
+            ->test(CreateReceivable::class)
+            ->set('projectId', $project->id)
+            ->assertSet('nominal', '')
+            ->set('tanggal', '2026-07-01')
+            ->set('nominal', '7500000')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('receivables', [
+            'project_id' => $project->id,
+            'nominal' => 7500000,
+        ]);
     }
 
     public function test_receivable_cannot_duplicate_project(): void

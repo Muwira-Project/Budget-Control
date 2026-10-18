@@ -3,6 +3,8 @@
 namespace App\Livewire\Receivables;
 
 use App\Http\Requests\Receivable\StoreReceivableRequest;
+use App\Enums\JenisAkun;
+use App\Models\Akun;
 use App\Models\MasterItem;
 use App\Models\MasterType;
 use App\Models\Project;
@@ -22,6 +24,8 @@ class Create extends Component
 
     public ?int $pihakItemId = null;
 
+    public ?int $akunId = null;
+
     public string $tanggal = '';
 
     public string $nomorInvoice = '';
@@ -34,6 +38,7 @@ class Create extends Component
 
     public bool $createCashflow = false;
     public ?int $cashAccountId = null;
+    public bool $showCashflowOptions = true;
 
     /**
      * Set the default receivable date.
@@ -41,18 +46,6 @@ class Create extends Component
     public function mount(): void
     {
         $this->tanggal = now()->format('Y-m-d');
-    }
-
-    /**
-     * Suggest the nominal from the project contract value when the project changes.
-     */
-    public function updatedProjectId(): void
-    {
-        $project = $this->projectId ? Project::find($this->projectId) : null;
-
-        if ($project) {
-            $this->nominal = (string) $project->nilai_total;
-        }
     }
 
     public function updatedPihakTypeId(): void
@@ -70,6 +63,7 @@ class Create extends Component
                 'project_id' => ! empty($this->projectId) ? (int) $this->projectId : null,
                 'pihak_type_id' => $this->pihakTypeId,
                 'pihak_item_id' => $this->pihakItemId,
+                'akun_id' => $this->akunId,
                 'tanggal' => $this->tanggal,
                 'nomor_invoice' => $this->nomorInvoice !== '' ? $this->nomorInvoice : null,
                 'jatuh_tempo' => $this->jatuhTempo !== '' ? $this->jatuhTempo : null,
@@ -85,6 +79,10 @@ class Create extends Component
             $validator->after(function ($validator): void {
                 if (! $this->cashAccountId) {
                     $validator->errors()->add('cash_account_id', 'Pilih rekening kas/bank untuk membuat Cashflow.');
+                }
+
+                if (! $this->akunId) {
+                    $validator->errors()->add('akun_id', 'Pilih Akun COA pendapatan untuk membuat Cashflow.');
                 }
             });
         }
@@ -178,6 +176,15 @@ class Create extends Component
             ->where('aktif', true)
             ->where(fn ($query) => $query->where('flag_ar', true)->orWhereNull('flag_ar'))
             ->orderBy('nama')
+            ->get();
+    }
+
+    #[Computed]
+    public function akuns()
+    {
+        return Akun::query()
+            ->where('jenis_akun', JenisAkun::Pendapatan)
+            ->orderBy('kode_akun')
             ->get();
     }
 

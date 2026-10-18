@@ -80,7 +80,6 @@ class ProjectTest extends TestCase
             ->set('kode', 'PRJ-001')
             ->set('nama', 'Gedung Kantor')
             ->set('lokasi', 'Jakarta')
-            ->set('jenis', 'barang')
             ->set('status', 'progress')
             ->call('save')
             ->assertHasNoErrors()
@@ -98,7 +97,6 @@ class ProjectTest extends TestCase
             ->test(CreateProject::class)
             ->set('kode', 'PRJ-KOSONG')
             ->set('nama', 'Project Kosong')
-            ->set('jenis', 'jasa')
             ->set('qty', '')
             ->set('hargaSatuan', '')
             ->set('pajak', '')
@@ -129,7 +127,6 @@ class ProjectTest extends TestCase
             ->test(CreateProject::class)
             ->set('kode', 'PRJ-001')
             ->set('nama', 'Project Lain')
-            ->set('jenis', 'barang')
             ->call('save')
             ->assertHasErrors(['kode']);
     }
@@ -183,7 +180,7 @@ class ProjectTest extends TestCase
             ->assertDontSee('Gedung Kantor');
     }
 
-    public function test_project_can_be_created_with_jenis_pricing_and_dates(): void
+    public function test_project_can_be_created_with_pricing_and_dates(): void
     {
         $this->seedMasterData();
         $user = User::factory()->create();
@@ -193,7 +190,6 @@ class ProjectTest extends TestCase
             ->set('kode', 'PRJ-002')
             ->set('nama', 'Gedung Gudang')
             ->set('lokasi', 'Surabaya')
-            ->set('jenis', 'jasa')
             ->set('qty', '500')
             ->set('satuan', 'm2')
             ->set('hargaSatuan', '1500000')
@@ -207,26 +203,12 @@ class ProjectTest extends TestCase
 
         $project = Project::where('kode', 'PRJ-002')->firstOrFail();
 
-        $this->assertSame('jasa', $project->jenis->value);
         $this->assertSame(500.0, (float) $project->qty);
         $this->assertSame('m2', $project->satuan);
         $this->assertSame(1500000.0, (float) $project->harga_satuan);
         $this->assertSame(2.0, (float) $project->pajak);
         $this->assertSame('2026-09-01', $project->tanggal_mulai->format('Y-m-d'));
         $this->assertSame('2027-03-31', $project->target_selesai->format('Y-m-d'));
-    }
-
-    public function test_pajak_defaults_follow_jenis(): void
-    {
-        $this->seedMasterData();
-        $user = User::factory()->create();
-
-        Livewire::actingAs($user)
-            ->test(CreateProject::class)
-            ->set('jenis', 'jasa')
-            ->assertSet('pajak', '2')
-            ->set('jenis', 'barang')
-            ->assertSet('pajak', '11');
     }
 
     public function test_target_selesai_must_be_after_tanggal_mulai(): void
@@ -238,7 +220,6 @@ class ProjectTest extends TestCase
             ->test(CreateProject::class)
             ->set('kode', 'PRJ-003')
             ->set('nama', 'Project Invalid')
-            ->set('jenis', 'barang')
             ->set('tanggalMulai', '2027-01-01')
             ->set('targetSelesai', '2026-01-01')
             ->call('save')

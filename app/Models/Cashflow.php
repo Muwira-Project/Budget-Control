@@ -68,6 +68,38 @@ class Cashflow extends Model
         return $query->where('status', KasStatus::Posted);
     }
 
+    public function scopeNotDuplicatedInRealisasi(Builder $query): Builder
+    {
+        return $query
+            ->where(function (Builder $direction): void {
+                $direction->where(function (Builder $incoming): void {
+                    $incoming->where('jenis', CashflowJenis::Masuk)
+                        ->where(function (Builder $source): void {
+                            $source->whereNull('receivable_id')
+                                ->orWhereNotNull('payment_id');
+                        });
+                })
+                    ->orWhere(function (Builder $outgoing): void {
+                        $outgoing->where('jenis', CashflowJenis::Keluar)
+                            ->whereNull('payment_id');
+                    });
+            })
+            ->whereNotExists(function ($actuals): void {
+                $actuals->selectRaw('1')
+                    ->from('realisasi as account_actuals')
+                    ->whereNull('account_actuals.deleted_at')
+                    ->where(function ($source): void {
+                        $source->where(function ($manual): void {
+                            $manual->where('account_actuals.sumber', Realisasi::SUMBER_MANUAL)
+                                ->whereColumn('account_actuals.sumber_id', 'cashflows.id');
+                        })->orWhere(function ($ap): void {
+                            $ap->where('account_actuals.sumber', Realisasi::SUMBER_AP_PAYMENT)
+                                ->whereColumn('account_actuals.sumber_id', 'cashflows.payment_id');
+                        });
+                    });
+            });
+    }
+
     /**
      * Get the payment (settlement) that triggered this cashflow entry.
      */

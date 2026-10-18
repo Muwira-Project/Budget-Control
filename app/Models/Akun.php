@@ -45,6 +45,16 @@ class Akun extends Model
         return $this->hasMany(Realisasi::class, 'akun_id');
     }
 
+    public function cashflows(): HasMany
+    {
+        return $this->hasMany(Cashflow::class, 'akun_id');
+    }
+
+    public function paymentAdjustments(): HasMany
+    {
+        return $this->hasMany(PaymentAdjustment::class, 'akun_id');
+    }
+
     /**
      * Get the per-project allocations for this akun.
      */

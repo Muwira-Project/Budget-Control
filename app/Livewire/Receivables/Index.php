@@ -183,7 +183,10 @@ class Index extends Component
             $this->dateFromFilter,
             $this->dateToFilter,
             $this->amountMinFilter,
-            $this->amountMaxFilter
+            $this->amountMaxFilter,
+            $this->projectId,
+            $this->statusFilter !== '' ? $this->statusFilter : null,
+            $this->agingFilter !== '' ? $this->agingFilter : null
         );
     }
 

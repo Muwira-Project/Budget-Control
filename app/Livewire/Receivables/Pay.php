@@ -3,6 +3,8 @@
 namespace App\Livewire\Receivables;
 
 use App\Http\Requests\Payment\StorePaymentRequest;
+use App\Enums\PaymentAdjustmentType;
+use App\Models\Akun;
 use App\Models\Receivable;
 use App\Services\PaymentService;
 use Illuminate\Support\Facades\Validator;
@@ -18,6 +20,10 @@ class Pay extends Component
 
     public string $nominal = '';
 
+    public array $adjustments = [];
+
+    public ?int $akunId = null;
+
     public ?string $keterangan = null;
 
     /**
@@ -25,8 +31,9 @@ class Pay extends Component
      */
     public function mount(Receivable $receivable): void
     {
-        $this->receivable = $receivable->load('project');
+        $this->receivable = $receivable->load(['project', 'akun']);
         $this->tanggal = now()->format('Y-m-d');
+        $this->akunId = $receivable->akun_id;
     }
 
     /**
@@ -38,6 +45,7 @@ class Pay extends Component
             [
                 'tanggal' => $this->tanggal,
                 'nominal' => $this->nominal,
+                'adjustments' => $this->adjustments,
                 'keterangan' => $this->keterangan,
             ],
             (new StorePaymentRequest)->rules(),
@@ -46,16 +54,18 @@ class Pay extends Component
         $validator->after(function ($validator): void {
             if ($this->receivable->sisa <= 0) {
                 $validator->errors()->add('nominal', 'This receivable is already paid.');
-            } elseif ($this->nominal !== '' && (float) $this->nominal > $this->receivable->sisa) {
-                $validator->errors()->add('nominal', 'Amount cannot exceed the remaining receivable.');
+            }
+
+            if ($this->receivable->akun_id === null && $this->akunId === null) {
+                $validator->errors()->add('akun_id', 'Pilih Akun COA pendapatan untuk penerimaan AR.');
             }
         });
 
         $validated = $validator->validate();
 
-        $service->createForReceivable($this->receivable, $validated);
+        $payment = $service->createForReceivable($this->receivable, $validated + ['akun_id' => $this->akunId]);
 
-        session()->flash('status', 'Receivable payment recorded successfully.');
+        session()->flash('status', 'Pembayaran AR tercatat '.$payment->invoice_status_after.'. Total pelunasan: '.format_idr($payment->applied_amount).'; kas diterima: '.format_idr($payment->nominal).'.');
 
         $this->redirectRoute('receivables.index', navigate: true);
     }
@@ -66,5 +76,26 @@ class Pay extends Component
     public function render()
     {
         return view('livewire.receivables.pay');
+    }
+
+    public function akuns()
+    {
+        return Akun::query()->orderBy('kode_akun')->get();
+    }
+
+    public function adjustmentTypes(): array
+    {
+        return PaymentAdjustmentType::cases();
+    }
+
+    public function addAdjustment(): void
+    {
+        $this->adjustments[] = ['jenis' => 'tax', 'nominal' => '', 'akun_id' => '', 'keterangan' => ''];
+    }
+
+    public function removeAdjustment(int $index): void
+    {
+        unset($this->adjustments[$index]);
+        $this->adjustments = array_values($this->adjustments);
     }
 }

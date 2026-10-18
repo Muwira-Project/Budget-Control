@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\SettlementStatus;
 use App\Models\Akun;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -47,6 +48,20 @@ class AkunService
             ->withSum(['realisasi as actual_realtime' => function ($query) use ($startDate, $endDate) {
                 $query->when($startDate, fn ($q) => $q->whereDate('tanggal', '>=', $startDate))
                     ->when($endDate, fn ($q) => $q->whereDate('tanggal', '<=', $endDate));
+            }], 'nominal')
+            ->withSum(['cashflows as cashflow_realtime' => function ($query) use ($startDate, $endDate) {
+                $query->posted()
+                    ->notDuplicatedInRealisasi()
+                    ->when($startDate, fn ($q) => $q->whereDate('tanggal', '>=', $startDate))
+                    ->when($endDate, fn ($q) => $q->whereDate('tanggal', '<=', $endDate));
+            }], 'nominal')
+            ->withSum(['paymentAdjustments as payment_adjustments_total' => function ($query) use ($startDate, $endDate) {
+                $query->whereHas('payment', fn ($payment) => $payment->whereIn('status', [
+                    SettlementStatus::Active,
+                    SettlementStatus::PendingCancel,
+                ])
+                    ->when($startDate, fn ($q) => $q->whereDate('tanggal', '>=', $startDate))
+                    ->when($endDate, fn ($q) => $q->whereDate('tanggal', '<=', $endDate)));
             }], 'nominal')
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
                 $query->where('kode_akun', 'like', '%'.$search.'%')

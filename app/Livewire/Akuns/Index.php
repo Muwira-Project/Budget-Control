@@ -5,6 +5,8 @@ namespace App\Livewire\Akuns;
 use App\Livewire\Concerns\BulkSelection;
 use App\Livewire\Concerns\PerPagePagination;
 use App\Models\Akun;
+use App\Models\Cashflow;
+use App\Models\PaymentAdjustment;
 use App\Models\Realisasi;
 use App\Services\AkunService;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -106,6 +108,53 @@ class Index extends Component
             ->when($this->startDate, fn ($query) => $query->whereDate('tanggal', '>=', $this->startDate))
             ->when($this->endDate, fn ($query) => $query->whereDate('tanggal', '<=', $this->endDate))
             ->orderByDesc('tanggal')
+            ->get();
+    }
+
+    #[Computed]
+    public function akunCashflows(): Collection
+    {
+        if ($this->selectedAkunId === null) {
+            return collect();
+        }
+
+        return Cashflow::query()
+            ->with([
+                'payment.receivable.project',
+                'payment.receivable.pihakItem',
+                'payment.receivable.pihakType',
+                'payment.payable.project',
+                'payment.payable.pihakItem',
+                'payment.payable.pihakType',
+                'project',
+                'pihakItem',
+            ])
+            ->where('akun_id', $this->selectedAkunId)
+            ->posted()
+            ->notDuplicatedInRealisasi()
+            ->when($this->startDate, fn ($query) => $query->whereDate('tanggal', '>=', $this->startDate))
+            ->when($this->endDate, fn ($query) => $query->whereDate('tanggal', '<=', $this->endDate))
+            ->orderByDesc('tanggal')
+            ->get();
+    }
+
+    #[Computed]
+    public function akunPaymentAdjustments(): Collection
+    {
+        if ($this->selectedAkunId === null) {
+            return collect();
+        }
+
+        return PaymentAdjustment::query()
+            ->with(['payment.receivable.project', 'payment.payable.project', 'payment.payable.pihakItem'])
+            ->where('akun_id', $this->selectedAkunId)
+            ->whereHas('payment', fn ($query) => $query->whereIn('status', [
+                \App\Enums\SettlementStatus::Active,
+                \App\Enums\SettlementStatus::PendingCancel,
+            ]))
+            ->when($this->startDate, fn ($query) => $query->whereHas('payment', fn ($payment) => $payment->whereDate('tanggal', '>=', $this->startDate)))
+            ->when($this->endDate, fn ($query) => $query->whereHas('payment', fn ($payment) => $payment->whereDate('tanggal', '<=', $this->endDate)))
+            ->orderByDesc('created_at')
             ->get();
     }
 

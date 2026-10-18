@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Enums\JenisAkun;
 use App\Enums\ProjectStatus;
 use App\Enums\SettlementStatus;
+use App\Models\Akun;
 use App\Models\CashAccount;
 use App\Models\Cashflow;
 use App\Models\NumberSequence;
@@ -54,11 +56,13 @@ class ReceivableService
         }
 
         $this->ensureUniqueInvoiceNumber($data['nomor_invoice'] ?? null);
+        $this->ensureIncomeAccount($data['akun_id'] ?? null);
 
         $receivable = Receivable::create([
             'project_id' => $data['project_id'],
             'pihak_type_id' => $data['pihak_type_id'] ?? null,
             'pihak_item_id' => $data['pihak_item_id'] ?? null,
+            'akun_id' => $data['akun_id'] ?? null,
             'tanggal' => $data['tanggal'],
             'nomor_invoice' => $data['nomor_invoice'] ?? null,
             'jatuh_tempo' => $data['jatuh_tempo'] ?? null,
@@ -79,37 +83,49 @@ class ReceivableService
      */
     public function update(Receivable $receivable, array $data): Receivable
     {
-        // Guard: the nominal can never drop below the amount already paid,
-        // otherwise the outstanding balance (sisa) turns negative and the
-        // AR aging/reporting silently corrupts.
-        $newNominal = (float) ($data['nominal'] ?? $receivable->nominal);
+        $updatedReceivable = DB::transaction(function () use ($receivable, $data): Receivable {
+            $receivable = Receivable::query()->lockForUpdate()->findOrFail($receivable->id);
 
-        if ($newNominal < (float) $receivable->nominal_dibayar) {
-            throw ValidationException::withMessages([
-                'nominal' => 'Nominal cannot be lower than the amount already paid ('.number_format((float) $receivable->nominal_dibayar, 0, ',', '.').').',
+            // Keep an edit from making the outstanding balance negative.
+            $newNominal = (float) ($data['nominal'] ?? $receivable->nominal);
+            if ($newNominal < (float) $receivable->nominal_dibayar) {
+                throw ValidationException::withMessages([
+                    'nominal' => 'Nominal cannot be lower than the amount already paid ('.number_format((float) $receivable->nominal_dibayar, 0, ',', '.').').',
+                ]);
+            }
+
+            if (! empty($data['project_id']) && Receivable::where('project_id', $data['project_id'])->where('id', '!=', $receivable->id)->exists()) {
+                throw ValidationException::withMessages(['project_id' => 'Project ini sudah memiliki piutang.']);
+            }
+
+            $this->ensureUniqueInvoiceNumber($data['nomor_invoice'] ?? $receivable->nomor_invoice, $receivable->id);
+            $this->ensureIncomeAccount($data['akun_id'] ?? null);
+
+            $receivable->update([
+                'project_id' => ! empty($data['project_id']) ? $data['project_id'] : null,
+                'pihak_type_id' => $data['pihak_type_id'] ?? $receivable->pihak_type_id,
+                'pihak_item_id' => $data['pihak_item_id'] ?? $receivable->pihak_item_id,
+                'akun_id' => array_key_exists('akun_id', $data) ? $data['akun_id'] : $receivable->akun_id,
+                'tanggal' => $data['tanggal'],
+                'nomor_invoice' => $data['nomor_invoice'] ?? $receivable->nomor_invoice,
+                'jatuh_tempo' => $data['jatuh_tempo'] ?? null,
+                'nominal' => $data['nominal'],
+                'keterangan' => $data['keterangan'] ?? null,
             ]);
-        }
 
-        if (! empty($data['project_id']) && Receivable::where('project_id', $data['project_id'])->where('id', '!=', $receivable->id)->exists()) {
-            throw ValidationException::withMessages(['project_id' => 'Project ini sudah memiliki piutang.']);
-        }
+            if ($receivable->akun_id !== null) {
+                Cashflow::query()
+                    ->whereNull('akun_id')
+                    ->whereIn('payment_id', Payment::query()->select('id')->where('receivable_id', $receivable->id))
+                    ->update(['akun_id' => $receivable->akun_id]);
+            }
 
-        $this->ensureUniqueInvoiceNumber($data['nomor_invoice'] ?? $receivable->nomor_invoice, $receivable->id);
+            return $receivable->refresh();
+        });
 
-        $receivable->update([
-            'project_id' => ! empty($data['project_id']) ? $data['project_id'] : null,
-            'pihak_type_id' => $data['pihak_type_id'] ?? $receivable->pihak_type_id,
-            'pihak_item_id' => $data['pihak_item_id'] ?? $receivable->pihak_item_id,
-            'tanggal' => $data['tanggal'],
-            'nomor_invoice' => $data['nomor_invoice'] ?? $receivable->nomor_invoice,
-            'jatuh_tempo' => $data['jatuh_tempo'] ?? null,
-            'nominal' => $data['nominal'],
-            'keterangan' => $data['keterangan'] ?? null,
-        ]);
+        app(NotificationService::class)->notifyReceivableChanged($updatedReceivable, 'updated');
 
-        app(NotificationService::class)->notifyReceivableChanged($receivable->refresh(), 'updated');
-
-        return $receivable->refresh();
+        return $updatedReceivable;
     }
 
     /**
@@ -221,6 +237,10 @@ class ReceivableService
      */
     protected function applyArCategoryFilter($query, string $arCategory)
     {
+        if ($arCategory === 'nonproject') {
+            return $query->whereNull('project_id');
+        }
+
         return $query->whereHas('project', function ($q) use ($arCategory) {
             match ($arCategory) {
                 'billed' => $q->where('status', ProjectStatus::Done)->whereNotNull('po_number'),
@@ -271,7 +291,7 @@ class ReceivableService
                     ->whereIn('status', [SettlementStatus::Active, SettlementStatus::PendingCancel])
                     ->get();
                 $restoredPaidAmount = (float) $trashedReceivable->nominal_dibayar
-                    + (float) $payments->sum(fn (Payment $payment): float => (float) $payment->nominal);
+                    + (float) $payments->sum(fn (Payment $payment): float => $payment->applied_amount);
 
                 if ((float) $project->nilai_total < $restoredPaidAmount) {
                     throw ValidationException::withMessages([
@@ -286,6 +306,7 @@ class ReceivableService
                     'keterangan' => 'Receivable from contract '.$project->kode,
                     'pihak_type_id' => $project->customer_type_id ?? null,
                     'pihak_item_id' => $project->customer_item_id ?? null,
+                    'akun_id' => $trashedReceivable->akun_id,
                 ]);
 
                 foreach ($payments as $payment) {
@@ -350,6 +371,18 @@ class ReceivableService
         return sprintf('INV-%s-%04d', $year, $sequence);
     }
 
+    private function ensureIncomeAccount(?int $akunId): void
+    {
+        if ($akunId === null) {
+            return;
+        }
+
+        $akun = Akun::query()->find($akunId);
+        if ($akun === null || $akun->jenis_akun !== JenisAkun::Pendapatan) {
+            throw ValidationException::withMessages(['akun_id' => 'Akun untuk receivable harus bertipe pendapatan.']);
+        }
+    }
+
     /**
      * Apply the computed status filter to the query.
      */
@@ -364,7 +397,7 @@ class ReceivableService
     }
 
     /**
-     * Get AR summary grouped by category (billed, unbilled, inprogress) with totals.
+     * Get AR summary grouped by project category with totals.
      *
      * @return array<string, array{nominal: float, paid: float, outstanding: float, count: int}>
      */
@@ -374,9 +407,12 @@ class ReceivableService
         ?string $dateFrom = null,
         ?string $dateTo = null,
         ?float $amountMin = null,
-        ?float $amountMax = null
+        ?float $amountMax = null,
+        ?int $projectId = null,
+        ?string $status = null,
+        ?string $aging = null
     ): array {
-        $categories = ['billed', 'unbilled', 'inprogress'];
+        $categories = ['billed', 'unbilled', 'inprogress', 'nonproject'];
 
         $summary = [];
         $grandTotal = ['nominal' => 0.0, 'paid' => 0.0, 'outstanding' => 0.0, 'count' => 0];
@@ -388,14 +424,11 @@ class ReceivableService
                 continue;
             }
 
-            $query = Receivable::query()->whereHas('project', function ($q) use ($category) {
-                match ($category) {
-                    'billed' => $q->where('status', ProjectStatus::Done)->whereNotNull('po_number'),
-                    'unbilled' => $q->where('status', ProjectStatus::Done)->whereNull('po_number'),
-                    'inprogress' => $q->where('status', '!=', ProjectStatus::Done),
-                    default => $q,
-                };
-            });
+            $query = Receivable::query()
+                ->when($projectId !== null, fn ($q) => $q->where('project_id', $projectId))
+                ->when($status, fn ($q) => $this->applyStatusFilter($q, $status))
+                ->when($aging, fn ($q) => $this->applyAgingFilter($q, $aging));
+            $query = $this->applyArCategoryFilter($query, $category);
 
             // Apply same filters as paginate
             if ($poNumber) {
@@ -432,12 +465,12 @@ class ReceivableService
             $grandTotal['paid'] += $summary[$category]['paid'];
             $grandTotal['outstanding'] += $summary[$category]['outstanding'];
             $grandTotal['count'] += $summary[$category]['count'];
-                    }
+        }
 
-                    $summary['grand_total'] = $grandTotal;
+        $summary['grand_total'] = $grandTotal;
 
-                    return $summary;
-                }
+        return $summary;
+    }
 
                 /**
                  * Create a linked Cashflow entry for a Receivable (Cash In / Pendapatan).

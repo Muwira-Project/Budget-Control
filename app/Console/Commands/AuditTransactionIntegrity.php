@@ -159,11 +159,12 @@ class AuditTransactionIntegrity extends Command
             ];
         }
 
-        // Check for duplicate cashflows on same date with same properties
+        // Keep payment-linked cashflows separate: distinct payments can legitimately
+        // share the same date, amount, direction, source, and cash account.
         $duplicates = Cashflow::query()
-            ->selectRaw('tanggal, jenis, sumber, nominal, cash_account_id, COUNT(*) as cnt')
+            ->selectRaw('tanggal, jenis, sumber, nominal, cash_account_id, payment_id, COUNT(*) as cnt')
             ->whereNull('deleted_at')
-            ->groupByRaw('tanggal, jenis, sumber, nominal, cash_account_id')
+            ->groupByRaw('tanggal, jenis, sumber, nominal, cash_account_id, payment_id')
             ->having('cnt', '>', 1)
             ->count();
 
@@ -266,7 +267,7 @@ class AuditTransactionIntegrity extends Command
         $receivableTotals = Payment::query()
             ->whereIn('status', $activeStatuses)
             ->whereNotNull('receivable_id')
-            ->selectRaw('receivable_id, SUM(nominal) as paid_total')
+            ->selectRaw("receivable_id, SUM(nominal + CASE WHEN EXISTS (SELECT 1 FROM payment_adjustments pa WHERE pa.payment_id = payments.id) THEN (SELECT COALESCE(SUM(pa.nominal), 0) FROM payment_adjustments pa WHERE pa.payment_id = payments.id) ELSE discount_amount + tax_withheld_amount END) as paid_total")
             ->groupBy('receivable_id')
             ->pluck('paid_total', 'receivable_id');
         $receivableOpeningBalances = Receivable::query()
@@ -283,7 +284,7 @@ class AuditTransactionIntegrity extends Command
         $payableTotals = Payment::query()
             ->whereIn('status', $activeStatuses)
             ->whereNotNull('payable_id')
-            ->selectRaw('payable_id, SUM(nominal) as paid_total')
+            ->selectRaw("payable_id, SUM(nominal + CASE WHEN EXISTS (SELECT 1 FROM payment_adjustments pa WHERE pa.payment_id = payments.id) THEN (SELECT COALESCE(SUM(pa.nominal), 0) FROM payment_adjustments pa WHERE pa.payment_id = payments.id) ELSE discount_amount + tax_withheld_amount END) as paid_total")
             ->groupBy('payable_id')
             ->pluck('paid_total', 'payable_id');
         $payableOpeningBalances = Payable::query()

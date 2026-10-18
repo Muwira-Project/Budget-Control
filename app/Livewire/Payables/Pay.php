@@ -3,6 +3,8 @@
 namespace App\Livewire\Payables;
 
 use App\Http\Requests\Payment\StorePaymentRequest;
+use App\Enums\PaymentAdjustmentType;
+use App\Models\Akun;
 use App\Models\Payable;
 use App\Services\PaymentService;
 use Illuminate\Support\Facades\Validator;
@@ -17,6 +19,8 @@ class Pay extends Component
     public string $tanggal = '';
 
     public string $nominal = '';
+
+    public array $adjustments = [];
 
     public ?string $keterangan = null;
 
@@ -38,6 +42,7 @@ class Pay extends Component
             [
                 'tanggal' => $this->tanggal,
                 'nominal' => $this->nominal,
+                'adjustments' => $this->adjustments,
                 'keterangan' => $this->keterangan,
             ],
             (new StorePaymentRequest)->rules(),
@@ -46,8 +51,6 @@ class Pay extends Component
         $validator->after(function ($validator): void {
             if ($this->payable->sisa <= 0) {
                 $validator->errors()->add('nominal', 'This payable is already paid.');
-            } elseif ($this->nominal !== '' && (float) $this->nominal > $this->payable->sisa) {
-                $validator->errors()->add('nominal', 'Amount cannot exceed the remaining payable.');
             }
         });
 
@@ -66,5 +69,26 @@ class Pay extends Component
     public function render()
     {
         return view('livewire.payables.pay');
+    }
+
+    public function akuns()
+    {
+        return Akun::query()->orderBy('kode_akun')->get();
+    }
+
+    public function adjustmentTypes(): array
+    {
+        return PaymentAdjustmentType::cases();
+    }
+
+    public function addAdjustment(): void
+    {
+        $this->adjustments[] = ['jenis' => 'tax', 'nominal' => '', 'akun_id' => '', 'keterangan' => ''];
+    }
+
+    public function removeAdjustment(int $index): void
+    {
+        unset($this->adjustments[$index]);
+        $this->adjustments = array_values($this->adjustments);
     }
 }

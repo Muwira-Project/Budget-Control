@@ -23,6 +23,7 @@ class UpdateReceivableRequest extends FormRequest
     {
         return [
             'project_id' => ['nullable', 'exists:projects,id'],
+            'akun_id' => ['nullable', 'exists:akuns,id'],
             'tanggal' => ['required', 'date'],
             'nomor_invoice' => ['nullable', 'string', 'max:100'],
             'jatuh_tempo' => ['nullable', 'date', 'after_or_equal:tanggal'],

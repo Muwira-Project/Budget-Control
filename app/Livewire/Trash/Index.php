@@ -84,15 +84,40 @@ class Index extends Component
         }
 
         DB::transaction(function () use ($model): void {
+            $cashflowRestoredWithPayment = false;
+
             if ($model instanceof Payment) {
                 $this->restoreSettlementParent($model);
+            }
+
+            if ($model instanceof Cashflow && $model->payment_id !== null) {
+                $payment = Payment::withTrashed()->find($model->payment_id);
+
+                if ($payment === null) {
+                    throw ValidationException::withMessages(['trash' => 'The linked settlement no longer exists; this cashflow cannot be restored.']);
+                }
+
+                if ($payment->status === SettlementStatus::Cancelled) {
+                    throw ValidationException::withMessages(['trash' => 'An approved cancelled settlement cannot be restored. Record a new settlement if another payment is needed.']);
+                }
+
+                if ($payment->trashed()) {
+                    $this->restoreSettlementParent($payment);
+                    $payment->restore();
+                    $this->restorePaymentEffects($payment);
+                    $cashflowRestoredWithPayment = true;
+                }
             }
 
             if ($model instanceof Payable) {
                 $this->restorePayableSource($model);
             }
 
-            $model->restore();
+            if (! $cashflowRestoredWithPayment) {
+                $model->restore();
+            } else {
+                $model->refresh();
+            }
 
             if ($model instanceof Receivable || $model instanceof Payable) {
                 $payments = Payment::onlyTrashed()
@@ -178,11 +203,11 @@ class Index extends Component
         Cashflow::onlyTrashed()->where('payment_id', $payment->id)->restore();
 
         if ($payment->receivable_id !== null) {
-            Receivable::whereKey($payment->receivable_id)->increment('nominal_dibayar', $payment->nominal);
+            Receivable::whereKey($payment->receivable_id)->increment('nominal_dibayar', $payment->applied_amount);
         }
 
         if ($payment->payable_id !== null) {
-            Payable::whereKey($payment->payable_id)->increment('nominal_dibayar', $payment->nominal);
+            Payable::whereKey($payment->payable_id)->increment('nominal_dibayar', $payment->applied_amount);
             app(ActualService::class)->recordFromPayablePayment($payment);
         }
     }

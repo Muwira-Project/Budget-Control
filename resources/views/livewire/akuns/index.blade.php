@@ -64,7 +64,8 @@
                                     <th class="px-6 py-3">Account Name</th>
                                     <th class="px-6 py-3">Type</th>
                                     <th class="px-6 py-3">Category</th>
-                                    <th class="px-6 py-3 text-right">Actual (Period)</th>
+                                    <th class="px-6 py-3 text-right">Cash / Actual (Period)</th>
+                                    <th class="px-6 py-3 text-right">Adjustment Reference (Not Posted)</th>
                                     <th class="px-6 py-3 text-right">Actions</th>
                                 </tr>
                             </thead>
@@ -83,9 +84,12 @@
                                         <td class="px-6 py-4 text-gray-500">{{ $akun->kategori?->nama ?? '-' }}</td>
                                         <td class="px-6 py-4 text-right">
                                             <button type="button" wire:click="showAccountDetail({{ $akun->id }})" class="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-blue-600 transition hover:bg-blue-50 hover:text-blue-800">
-                                                {{ number_format($akun->actual_realtime ?? 0, 2) }}
+                                                {{ number_format((float) ($akun->actual_realtime ?? 0) + (float) ($akun->cashflow_realtime ?? 0), 2) }}
                                                 <x-icon name="eye" class="h-4 w-4" />
                                             </button>
+                                        </td>
+                                        <td class="px-6 py-4 text-right font-medium text-gray-700" title="Reference only. Not posted to the account ledger and not included in account balance.">
+                                            {{ number_format((float) ($akun->payment_adjustments_total ?? 0), 2) }}
                                         </td>
                                         <td class="px-6 py-4 text-right whitespace-nowrap">
     <x-action-buttons :edit-href="route('akuns.edit', $akun)" :delete-id="$akun->id" />
@@ -171,6 +175,87 @@
                             </tr>
                         </tfoot>
                     </table>
+                    <div class="border-t border-gray-100">
+                        <div class="px-6 py-4">
+                            <h4 class="font-semibold text-gray-900">Cashflow Transactions (Period)</h4>
+                            <p class="mt-1 text-xs text-gray-500">Cashflow yang dipetakan ke Akun ini dan belum tercatat sebagai Realisasi, agar tidak terhitung ganda.</p>
+                        </div>
+                        <table class="min-w-full divide-y divide-gray-100 text-sm">
+                            <thead class="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                                <tr>
+                                    <th class="px-6 py-3">Date</th>
+                                    <th class="px-6 py-3">Project</th>
+                                    <th class="px-6 py-3">Direction</th>
+                                    <th class="px-6 py-3">Party</th>
+                                    <th class="px-6 py-3">Description</th>
+                                    <th class="px-6 py-3 text-right">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 bg-white">
+                                @forelse ($this->akunCashflows as $cashflow)
+                                    <tr class="hover:bg-gray-50">
+                                        <td class="px-6 py-3 whitespace-nowrap text-gray-700">{{ $cashflow->tanggal->format('d M Y') }}</td>
+                                        <td class="px-6 py-3 text-gray-700">
+                                            @if ($cashflow->project)
+                                                {{ $cashflow->project->kode }} - {{ $cashflow->project->nama }}
+                                            @else
+                                                <span class="italic text-gray-400">Non-Project</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-6 py-3 text-gray-700">{{ $cashflow->jenis->label() }}</td>
+                                        <td class="px-6 py-3 text-gray-700">{{ $cashflow->pihak ?? '-' }}</td>
+                                        <td class="px-6 py-3 text-gray-500">{{ $cashflow->keterangan }}</td>
+                                        <td class="px-6 py-3 text-right font-medium {{ $cashflow->jenis->value === 'masuk' ? 'text-emerald-700' : 'text-red-700' }}">{{ format_idr($cashflow->nominal) }}</td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="6" class="px-6 py-6 text-center text-sm text-gray-500">Belum ada Cashflow untuk akun ini.</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                            <tfoot class="bg-gray-50">
+                                <tr>
+                                    <td colspan="5" class="px-6 py-3 font-semibold text-gray-900">Total Cashflow</td>
+                                    <td class="px-6 py-3 text-right font-semibold text-gray-900">{{ format_idr($this->akunCashflows->sum('nominal')) }}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                    <div class="border-t border-gray-100">
+                        <div class="px-6 py-4">
+                            <h4 class="font-semibold text-gray-900">Payment Adjustment References (Not Posted)</h4>
+                            <p class="mt-1 text-xs text-gray-500">Informasi referensi saja. Nilai ini belum dibukukan ke jurnal atau saldo akun, dan terpisah dari Kas Masuk/Keluar.</p>
+                        </div>
+                        <table class="min-w-full divide-y divide-gray-100 text-sm">
+                            <thead class="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                                <tr>
+                                    <th class="px-6 py-3">Date</th>
+                                    <th class="px-6 py-3">Invoice</th>
+                                    <th class="px-6 py-3">Type</th>
+                                    <th class="px-6 py-3">Description / Reference</th>
+                                    <th class="px-6 py-3 text-right">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 bg-white">
+                                @forelse ($this->akunPaymentAdjustments as $adjustment)
+                                    @php
+                                        $invoice = $adjustment->payment->receivable ?? $adjustment->payment->payable;
+                                    @endphp
+                                    <tr class="hover:bg-gray-50">
+                                        <td class="px-6 py-3 whitespace-nowrap text-gray-700">{{ $adjustment->payment->tanggal->format('d M Y') }}</td>
+                                        <td class="px-6 py-3 text-gray-700">{{ $invoice?->nomor_invoice ?? 'Payment #'.$adjustment->payment_id }}</td>
+                                        <td class="px-6 py-3 text-gray-700">{{ $adjustment->jenis->label() }}</td>
+                                        <td class="px-6 py-3 text-gray-500">{{ $adjustment->keterangan ?? $adjustment->payment->keterangan }}</td>
+                                        <td class="px-6 py-3 text-right font-medium text-gray-900">{{ format_idr($adjustment->nominal) }}</td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="5" class="px-6 py-6 text-center text-sm text-gray-500">Belum ada penyesuaian pembayaran untuk akun ini.</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>

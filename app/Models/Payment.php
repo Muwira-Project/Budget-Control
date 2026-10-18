@@ -11,9 +11,10 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['receivable_id', 'payable_id', 'tanggal', 'nominal', 'jenis', 'keterangan', 'status', 'void_reason', 'void_requested_by', 'void_requested_at', 'void_review_note', 'void_reviewed_by', 'void_reviewed_at'])]
+#[Fillable(['receivable_id', 'payable_id', 'tanggal', 'nominal', 'discount_amount', 'tax_withheld_amount', 'invoice_status_after', 'jenis', 'keterangan', 'status', 'void_reason', 'void_requested_by', 'void_requested_at', 'void_review_note', 'void_reviewed_by', 'void_reviewed_at'])]
 class Payment extends Model
 {
     /** @use HasFactory<PaymentFactory> */
@@ -46,6 +47,8 @@ class Payment extends Model
         return [
             'tanggal' => 'date',
             'nominal' => 'decimal:2',
+            'discount_amount' => 'decimal:2',
+            'tax_withheld_amount' => 'decimal:2',
             'jenis' => PaymentJenis::class,
             'status' => SettlementStatus::class,
             'void_requested_at' => 'datetime',
@@ -69,6 +72,11 @@ class Payment extends Model
         return $this->belongsTo(Payable::class)->withTrashed();
     }
 
+    public function adjustments(): HasMany
+    {
+        return $this->hasMany(PaymentAdjustment::class);
+    }
+
     public function voidRequestedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'void_requested_by');
@@ -85,6 +93,19 @@ class Payment extends Model
     public function isCancellationPending(): bool
     {
         return $this->status === SettlementStatus::PendingCancel;
+    }
+
+    public function getAppliedAmountAttribute(): float
+    {
+        $adjustmentTotal = $this->relationLoaded('adjustments')
+            ? (float) $this->adjustments->sum('nominal')
+            : (float) $this->adjustments()->sum('nominal');
+
+        if ($adjustmentTotal === 0.0) {
+            $adjustmentTotal = (float) $this->discount_amount + (float) $this->tax_withheld_amount;
+        }
+
+        return (float) $this->nominal + $adjustmentTotal;
     }
 
     /**

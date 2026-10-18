@@ -37,6 +37,20 @@ class PayableTest extends TestCase
             ->assertOk();
     }
 
+    public function test_payable_summary_aggregates_filtered_invoices_instead_of_current_page_only(): void
+    {
+        Payable::factory()->create(['nominal' => 100000, 'nominal_dibayar' => 40000]);
+        Payable::factory()->create(['nominal' => 200000, 'nominal_dibayar' => 80000]);
+        Payable::factory()->create(['nominal' => 300000, 'nominal_dibayar' => 0]);
+
+        $summary = app(PayableService::class)->getSummary(status: 'sebagian');
+
+        $this->assertSame(2, $summary['count']);
+        $this->assertSame(300000.0, $summary['nominal']);
+        $this->assertSame(120000.0, $summary['paid']);
+        $this->assertSame(180000.0, $summary['outstanding']);
+    }
+
     public function test_payable_is_auto_created_from_realisasi(): void
     {
         $user = User::factory()->create();

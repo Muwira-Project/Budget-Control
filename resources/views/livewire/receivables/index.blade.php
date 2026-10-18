@@ -107,6 +107,9 @@
                     <button type="button" wire:click="$set('arCategoryFilter', 'inprogress')" class="inline-flex items-center border-b-2 px-4 py-2 text-sm font-medium transition {{ $arCategoryFilter === 'inprogress' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-600 hover:text-gray-900' }}">
                         In Progress
                     </button>
+                    <button type="button" wire:click="$set('arCategoryFilter', 'nonproject')" class="inline-flex items-center border-b-2 px-4 py-2 text-sm font-medium transition {{ $arCategoryFilter === 'nonproject' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-600 hover:text-gray-900' }}">
+                        Non-Project
+                    </button>
                 </div>
 
                 @if ($this->receivables->isEmpty())
@@ -162,7 +165,7 @@
                                         </td>
                                         <td class="px-6 py-4 text-right whitespace-nowrap">
                                             <x-action-buttons :edit-href="auth()->user()->isAdmin() ? route('receivables.edit', $receivable) : null" :delete-id="auth()->user()->isAdmin() ? $receivable->id : null">
-                                                <a href="{{ route('receivables.pay', $receivable) }}" wire:navigate title="Pay"
+                                                <a href="{{ route('cashflows.create', ['mode' => 'masuk', 'receivable_id' => $receivable->id]) }}" wire:navigate title="Record Cash In"
                                                     class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition hover:border-green-300 hover:bg-green-50 hover:text-green-600">
                                                     <x-icon name="banknotes" class="h-4 w-4" />
                                                 </a>
@@ -204,13 +207,14 @@
                                         </tr>
                                     </thead>
                                     <tbody class="bg-white divide-y divide-gray-100">
-                                        @foreach (['billed', 'unbilled', 'inprogress'] as $category)
+                                        @foreach (['billed', 'unbilled', 'inprogress', 'nonproject'] as $category)
                                             @php
                                                 $data = $this->arSummary[$category] ?? ['nominal' => 0, 'paid' => 0, 'outstanding' => 0, 'count' => 0];
                                                 $label = match($category) {
                                                     'billed' => 'Billed (Done + PO)',
                                                     'unbilled' => 'Unbilled (Done, No PO)',
                                                     'inprogress' => 'In Progress',
+                                                    'nonproject' => 'Non-Project',
                                                     default => ucfirst($category)
                                                 };
                                             @endphp

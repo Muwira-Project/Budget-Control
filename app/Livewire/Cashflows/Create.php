@@ -3,6 +3,8 @@
 namespace App\Livewire\Cashflows;
 
 use App\Http\Requests\Cashflow\StoreCashflowRequest;
+use App\Enums\JenisAkun;
+use App\Enums\PaymentAdjustmentType;
 use App\Models\Akun;
 use App\Models\CashAccount;
 use App\Models\MasterItem;
@@ -25,6 +27,8 @@ class Create extends Component
     public string $jenis = 'masuk';
 
     public string $nominal = '';
+
+    public array $adjustments = [];
 
     public ?string $keterangan = null;
 
@@ -71,6 +75,35 @@ class Create extends Component
         $this->tanggal       = now()->format('Y-m-d');
         $this->jenis         = ($mode ?? request('mode')) === 'keluar' ? 'keluar' : 'masuk';
         $this->cashAccountId = CashAccount::defaultId();
+
+        if ($this->jenis === 'masuk' && request()->query('receivable_id')) {
+            $receivable = Receivable::query()
+                ->whereColumn('nominal_dibayar', '<', 'nominal')
+                ->find(request()->integer('receivable_id'));
+
+            if ($receivable !== null) {
+                $this->scope = $receivable->project_id ? 'project' : 'non_project';
+                $this->linkMode = $receivable->project_id ? '' : 'ar_ap';
+                $this->projectId = $receivable->project_id;
+                $this->receivableId = $receivable->id;
+                $this->nominal = (string) $receivable->sisa;
+                $this->akunId = $receivable->akun_id;
+            }
+        }
+
+        if ($this->jenis === 'keluar' && request()->query('payable_id')) {
+            $payable = Payable::query()
+                ->whereColumn('nominal_dibayar', '<', 'nominal')
+                ->find(request()->integer('payable_id'));
+
+            if ($payable !== null) {
+                $this->scope = $payable->project_id ? 'project' : 'non_project';
+                $this->linkMode = $payable->project_id ? '' : 'ar_ap';
+                $this->projectId = $payable->project_id;
+                $this->payableId = $payable->id;
+                $this->nominal = (string) $payable->sisa;
+            }
+        }
     }
 
     // ── Watchers ──────────────────────────────────────────────────
@@ -81,8 +114,10 @@ class Create extends Component
         $this->receivableId = null;
         $this->payableId    = null;
         $this->nominal      = '';
+        $this->adjustments = [];
         $this->pihakTypeId  = null;
         $this->pihakItemId  = null;
+        $this->akunId       = null;
     }
 
     /** When scope changes, reset everything below. */
@@ -101,6 +136,8 @@ class Create extends Component
         $this->newJenisPajak  = null;
         $this->newKeterangan  = null;
         $this->nominal        = '';
+        $this->akunId         = null;
+        $this->adjustments = [];
     }
 
     /** When link mode changes, reset invoice & party fields. */
@@ -117,6 +154,8 @@ class Create extends Component
         $this->newJenisPajak    = null;
         $this->newKeterangan    = null;
         $this->nominal          = '';
+        $this->akunId           = null;
+        $this->adjustments     = [];
     }
 
     /** When project changes, reset invoice & nominal. */
@@ -125,6 +164,8 @@ class Create extends Component
         $this->receivableId = null;
         $this->payableId    = null;
         $this->nominal      = '';
+        $this->akunId       = null;
+        $this->adjustments = [];
     }
 
     /** When party type changes, reset party item. */
@@ -145,8 +186,10 @@ class Create extends Component
         if ($this->receivableId) {
             $receivable    = Receivable::find($this->receivableId);
             $this->nominal = $receivable ? (string) $receivable->sisa : '';
+            $this->akunId = $receivable?->akun_id;
         } else {
             $this->nominal = '';
+            $this->akunId = null;
         }
     }
 
@@ -159,6 +202,27 @@ class Create extends Component
         } else {
             $this->nominal = '';
         }
+    }
+
+    public function adjustmentTypes(): array
+    {
+        return PaymentAdjustmentType::cases();
+    }
+
+    public function adjustmentAkuns()
+    {
+        return Akun::query()->orderBy('kode_akun')->get();
+    }
+
+    public function addAdjustment(): void
+    {
+        $this->adjustments[] = ['jenis' => 'tax', 'nominal' => '', 'akun_id' => '', 'keterangan' => ''];
+    }
+
+    public function removeAdjustment(int $index): void
+    {
+        unset($this->adjustments[$index]);
+        $this->adjustments = array_values($this->adjustments);
     }
 
     // ── Computed helpers ──────────────────────────────────────────
@@ -191,7 +255,10 @@ class Create extends Component
 
     public function akuns()
     {
-        return Akun::query()->orderBy('kode_akun')->get();
+        return Akun::query()
+            ->where('jenis_akun', $this->jenis === 'masuk' ? JenisAkun::Pendapatan : JenisAkun::Pengeluaran)
+            ->orderBy('kode_akun')
+            ->get();
     }
 
     public function projects()
@@ -263,7 +330,7 @@ class Create extends Component
                 fn ($q) => $this->projectId ? $q->where('project_id', $this->projectId) : $q->whereRaw('1 = 0'),
                 fn ($q) => $this->scope === 'non_project' ? $q->whereNull('project_id') : $q
             )
-            ->with(['project'])
+            ->with(['project', 'akun'])
             ->orderByDesc('tanggal')
             ->get();
     }
@@ -324,6 +391,14 @@ class Create extends Component
      */
     private function saveAsArApSettlement(PaymentService $paymentService): void
     {
+        $this->validate([
+            'adjustments' => 'array',
+            'adjustments.*.jenis' => 'required|in:discount,tax,other',
+            'adjustments.*.nominal' => 'required|numeric|gt:0',
+            'adjustments.*.akun_id' => 'nullable|integer|exists:akuns,id',
+            'adjustments.*.keterangan' => 'nullable|string|max:1000',
+        ]);
+
         if ($this->jenis === 'masuk') {
             $this->validate(
                 ['receivableId' => 'required|exists:receivables,id'],
@@ -331,15 +406,20 @@ class Create extends Component
             );
 
             $receivable = Receivable::findOrFail($this->receivableId);
-
-            $paymentService->createForReceivable($receivable, [
-                'tanggal'         => $this->tanggal,
-                'nominal'         => $this->nominal,
-                'keterangan'      => $this->keterangan,
-                'cash_account_id' => $this->cashAccountId,
+            $this->validate([
+                'akunId' => $receivable->akun_id === null ? 'required|exists:akuns,id' : 'nullable|exists:akuns,id',
             ]);
 
-            session()->flash('status', 'Penerimaan AR berhasil dicatat. Saldo piutang telah diperbarui.');
+            $payment = $paymentService->createForReceivable($receivable, [
+                'tanggal'         => $this->tanggal,
+                'nominal'         => $this->nominal,
+                'adjustments'     => $this->adjustments,
+                'keterangan'      => $this->keterangan,
+                'cash_account_id' => $this->cashAccountId,
+                'akun_id'         => $this->akunId,
+            ]);
+
+            session()->flash('status', 'Penerimaan AR tercatat '.$payment->invoice_status_after.'. Total pelunasan: '.format_idr($payment->applied_amount).'; kas diterima: '.format_idr($payment->nominal).'.');
         } else {
             $this->validate(
                 ['payableId' => 'required|exists:payables,id'],
@@ -351,6 +431,7 @@ class Create extends Component
             $paymentService->createForPayable($payable, [
                 'tanggal'         => $this->tanggal,
                 'nominal'         => $this->nominal,
+                'adjustments'     => $this->adjustments,
                 'keterangan'      => $this->keterangan,
                 'cash_account_id' => $this->cashAccountId,
             ]);
@@ -367,6 +448,15 @@ class Create extends Component
     {
         $sumber = $this->jenis === 'masuk' ? 'pendapatan' : 'pengeluaran_lain';
 
+        $this->validate(['akunId' => 'required|exists:akuns,id']);
+
+        $akun = Akun::query()->findOrFail($this->akunId);
+        $jenisAkun = $this->jenis === 'masuk' ? JenisAkun::Pendapatan : JenisAkun::Pengeluaran;
+        if ($akun->jenis_akun !== $jenisAkun) {
+            $this->addError('akunId', 'Pilih Akun COA yang sesuai dengan arah transaksi.');
+            return;
+        }
+
         $validated = Validator::make(
             [
                 'tanggal'        => $this->tanggal,
@@ -375,7 +465,7 @@ class Create extends Component
                 'nominal'        => $this->nominal,
                 'keterangan'     => $this->keterangan,
                 'cash_account_id'=> $this->cashAccountId,
-                'akun_id'        => $this->jenis === 'keluar' ? $this->akunId : null,
+                'akun_id'        => $this->akunId,
                 'project_id'     => null,
                 'pihak_type_id'  => $this->pihakTypeId,
                 'pihak_item_id'  => $this->pihakItemId,
@@ -400,6 +490,7 @@ class Create extends Component
             'newPihakItemId' => 'required|exists:master_items,id',
             'newInvoiceNo'   => 'required|string|max:255',
             'newDueDate'     => 'nullable|date',
+            'akunId'         => $this->jenis === 'masuk' ? 'required|exists:akuns,id' : 'nullable',
         ]);
 
         if ($this->jenis === 'masuk') {
@@ -407,6 +498,12 @@ class Create extends Component
             $partyItem = \App\Models\MasterItem::findOrFail($this->newPihakItemId);
             if (! $partyItem->flag_ar) {
                 $this->addError('newPihakTypeId', 'Pihak ini tidak diperbolehkan untuk transaksi AR.');
+                return;
+            }
+
+            $incomeAccount = Akun::query()->find($this->akunId);
+            if ($incomeAccount === null || $incomeAccount->jenis_akun !== JenisAkun::Pendapatan) {
+                $this->addError('akunId', 'Pilih Akun COA bertipe pendapatan untuk penerimaan AR.');
                 return;
             }
 
@@ -421,6 +518,7 @@ class Create extends Component
                 'project_id'       => null,
                 'pihak_type_id'    => $this->newPihakTypeId,
                 'pihak_item_id'    => $this->newPihakItemId,
+                'akun_id'          => $this->akunId,
                 'tanggal'          => $this->tanggal,
                 'nomor_invoice'    => $this->newInvoiceNo,
                 'jatuh_tempo'      => $this->newDueDate ?: null,
@@ -439,7 +537,7 @@ class Create extends Component
                     'nominal'         => $this->nominal,
                     'keterangan'      => $this->keterangan ?? $this->newKeterangan,
                     'cash_account_id' => $this->cashAccountId,
-                    'akun_id'         => null,
+                    'akun_id'         => $this->akunId,
                     'project_id'      => null,
                     'pihak_type_id'   => $this->newPihakTypeId,
                     'pihak_item_id'   => $this->newPihakItemId,

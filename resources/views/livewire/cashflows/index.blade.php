@@ -198,9 +198,13 @@
                                                     {{-- Void settlement for auto-generated entries --}}
                                                     @php
                                                         $payment = $entry->payment;
-                                                        $paymentStatus = $payment?->status->value ?? 'active';
+                                                        $paymentStatus = $payment?->status->value;
                                                     @endphp
-                                                    @if ($paymentStatus === 'active')
+                                                    @if ($payment === null)
+                                                        <span class="text-xs text-amber-700" title="Settlement record is unavailable">
+                                                            Settlement unavailable
+                                                        </span>
+                                                    @elseif ($paymentStatus === 'active')
                                                         @if (auth()->user()->isAdmin())
                                                             {{-- Admin can directly approve void --}}
                                                             <button type="button" wire:click="approveVoid({{ $payment->id }})" title="Void Settlement (Admin)" class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 text-xs font-medium text-red-700 transition hover:border-red-400 hover:bg-red-100 hover:text-red-800">

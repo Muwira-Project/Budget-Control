@@ -136,6 +136,33 @@ class PayableService
     }
 
     /**
+     * Aggregate payable totals using the same filters as the payable list.
+     *
+     * @return array{nominal: float, paid: float, outstanding: float, count: int}
+     */
+    public function getSummary(?int $projectId = null, ?string $status = null, ?string $aging = null): array
+    {
+        $aggregates = Payable::query()
+            ->when($projectId !== null, fn ($query) => $query->where('project_id', $projectId))
+            ->when($status, fn ($query) => $this->applyStatusFilter($query, $status))
+            ->when($aging, fn ($query) => $this->applyAgingFilter($query, $aging))
+            ->selectRaw(
+                'COALESCE(SUM(nominal), 0) as total_nominal,
+                 COALESCE(SUM(nominal_dibayar), 0) as total_paid,
+                 COALESCE(SUM(nominal - nominal_dibayar), 0) as total_outstanding,
+                 COUNT(*) as total_count'
+            )
+            ->first();
+
+        return [
+            'nominal' => (float) $aggregates->total_nominal,
+            'paid' => (float) $aggregates->total_paid,
+            'outstanding' => (float) $aggregates->total_outstanding,
+            'count' => (int) $aggregates->total_count,
+        ];
+    }
+
+    /**
      * Apply the aging bucket filter to the query (based on due date).
      *
      * Buckets: current (not due yet), 1_30, 31_60, 61_90, over_90.
@@ -195,7 +222,7 @@ class PayableService
                     ->get()
                 : collect();
             $restoredPaidAmount = (float) ($payable?->nominal_dibayar ?? 0)
-                + (float) $payments->sum(fn (Payment $payment): float => (float) $payment->nominal);
+                + (float) $payments->sum(fn (Payment $payment): float => $payment->applied_amount);
 
             if ($payable !== null && (float) $data['nominal'] < $restoredPaidAmount) {
                 throw ValidationException::withMessages([

@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Akun;
 use App\Models\Project;
 use App\Models\Receivable;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -19,6 +20,7 @@ class ReceivableFactory extends Factory
     public function definition(): array
     {
         return [
+            'akun_id' => Akun::factory()->state(['jenis_akun' => 'pendapatan']),
             'project_id' => Project::factory()->state(['status' => 'progress']),
             'tanggal' => fake()->dateTimeBetween('-3 months', 'now'),
             'jatuh_tempo' => fake()->optional()->dateTimeBetween('now', '+3 months'),

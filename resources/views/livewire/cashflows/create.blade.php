@@ -3,8 +3,22 @@
 
         {{-- Header --}}
         <div class="mb-6">
-            <h2 class="text-xl font-bold text-slate-900">Tambah Transaksi Kas</h2>
-            <p class="mt-1 text-sm text-slate-500">Catat pemasukan / pengeluaran kas, atau lunasi invoice AR & AP yang sudah ada.</p>
+            <h2 class="text-xl font-bold text-slate-900">
+                @if ($receivableId)
+                    Catat Cash In untuk Invoice AR
+                @elseif ($payableId)
+                    Catat Cash Out untuk Invoice AP
+                @else
+                    Tambah Transaksi Kas
+                @endif
+            </h2>
+            <p class="mt-1 text-sm text-slate-500">
+                @if ($receivableId || $payableId)
+                    Pembayaran akan memperbarui saldo invoice dan mencatat arus kas dalam satu transaksi.
+                @else
+                    Catat pemasukan / pengeluaran kas, atau lunasi invoice AR & AP yang sudah ada.
+                @endif
+            </p>
         </div>
 
         <form wire:submit="save" class="space-y-5">
@@ -158,6 +172,20 @@
                                         <span>Dibayar: <strong>Rp {{ number_format($selAr->nominal_dibayar, 0, ',', '.') }}</strong></span>
                                         <span>Sisa: <strong>Rp {{ number_format($selAr->sisa, 0, ',', '.') }}</strong></span>
                                     </div>
+                                    @if ($selAr->akun_id)
+                                        <p class="mt-2 text-xs text-emerald-700">Akun COA: {{ $selAr->akun?->kode_akun }} — {{ $selAr->akun?->nama_akun }}</p>
+                                    @else
+                                        <div class="mt-3">
+                                            <x-input-label for="akun_id_ar" :value="__('Akun Pendapatan (COA)')" />
+                                            <select id="akun_id_ar" wire:model="akunId" class="mt-1 block w-full rounded-lg border-slate-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500">
+                                                <option value="">— Pilih Akun —</option>
+                                                @foreach ($this->akuns() as $akun)
+                                                    <option value="{{ $akun->id }}">{{ $akun->kode_akun }} — {{ $akun->nama_akun }}</option>
+                                                @endforeach
+                                            </select>
+                                            <x-input-error :messages="$errors->get('akunId')" class="mt-2" />
+                                        </div>
+                                    @endif
                                 </div>
                                 @endif
                             @endif
@@ -233,19 +261,17 @@
                         <x-input-error :messages="$errors->get('pihak_item_id')" class="mt-2" />
                     </div>
 
-                    @if ($jenis === 'keluar')
                     <div class="sm:col-span-2">
-                        <x-input-label for="akun_id" :value="__('Akun Pengeluaran (COA)')" />
+                        <x-input-label for="akun_id" :value="$jenis === 'masuk' ? __('Akun Pendapatan (COA)') : __('Akun Pengeluaran (COA)')" />
                         <select id="akun_id" wire:model="akunId"
                             class="mt-1 block w-full rounded-lg border-slate-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                            <option value="">— Pilih Akun —</option>
+                            <option value="">{{ $jenis === 'masuk' ? '— Pilih Akun Pendapatan —' : '— Pilih Akun Pengeluaran —' }}</option>
                             @foreach ($this->akuns() as $akun)
                                 <option value="{{ $akun->id }}">{{ $akun->kode_akun }} — {{ $akun->nama_akun }}</option>
                             @endforeach
                         </select>
-                        <x-input-error :messages="$errors->get('akun_id')" class="mt-2" />
+                        <x-input-error :messages="$errors->get('akunId')" class="mt-2" />
                     </div>
-                    @endif
                 </div>
             </div>
             @endif
@@ -264,7 +290,7 @@
                         <x-input-error :messages="$errors->get('tanggal')" class="mt-2" />
                     </div>
                     <div>
-                        <x-input-label for="nominal" :value="__('Nominal (Rp)')" />
+                        <x-input-label for="nominal" :value="$jenis === 'masuk' ? __('Kas Diterima (Rp)') : __('Nominal (Rp)')" />
                         <div class="relative mt-1">
                             <x-text-input id="nominal" class="block w-full pl-10" type="number" step="0.01" min="0.01"
                                 wire:model="nominal"
@@ -276,6 +302,52 @@
                         @endif
                         <x-input-error :messages="$errors->get('nominal')" class="mt-2" />
                     </div>
+                    @if ($this->isLinkedArAp())
+                        <div class="sm:col-span-2 rounded-lg border border-slate-200 p-4">
+                            <div class="mb-3 flex items-center justify-between">
+                                <div>
+                                    <h3 class="text-sm font-semibold text-slate-900">Penyesuaian Pelunasan</h3>
+                                    <p class="text-xs text-slate-500">Diskon, pajak, atau penyesuaian lain dicatat terpisah dari kas. COA hanya referensi; belum membuat jurnal otomatis.</p>
+                                </div>
+                                <button type="button" wire:click="addAdjustment" class="text-sm font-medium text-blue-700 hover:text-blue-900">+ Tambah</button>
+                            </div>
+                            @foreach ($adjustments as $index => $adjustment)
+                                <div wire:key="cashflow-adjustment-{{ $index }}" class="mb-3 grid grid-cols-1 gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">
+                                    <div>
+                                        <x-input-label for="adjustment-type-{{ $index }}" :value="__('Jenis')" />
+                                        <select id="adjustment-type-{{ $index }}" wire:model="adjustments.{{ $index }}.jenis" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm">
+                                            @foreach ($this->adjustmentTypes() as $type)
+                                                <option value="{{ $type->value }}">{{ $type->label() }}</option>
+                                            @endforeach
+                                        </select>
+                                        <x-input-error :messages="$errors->get('adjustments.'.$index.'.jenis')" class="mt-1" />
+                                    </div>
+                                    <div>
+                                        <x-input-label for="adjustment-amount-{{ $index }}" :value="__('Nominal (Rp)')" />
+                                        <x-text-input id="adjustment-amount-{{ $index }}" class="block w-full" type="number" min="0.01" step="0.01" wire:model="adjustments.{{ $index }}.nominal" />
+                                        <x-input-error :messages="$errors->get('adjustments.'.$index.'.nominal')" class="mt-1" />
+                                    </div>
+                                    <div>
+                                        <x-input-label for="adjustment-account-{{ $index }}" :value="__('Akun COA (opsional)')" />
+                                        <select id="adjustment-account-{{ $index }}" wire:model="adjustments.{{ $index }}.akun_id" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm">
+                                            <option value="">-- Belum dipetakan --</option>
+                                            @foreach ($this->adjustmentAkuns() as $akun)
+                                                <option value="{{ $akun->id }}">{{ $akun->kode_akun }} — {{ $akun->nama_akun }}</option>
+                                            @endforeach
+                                        </select>
+                                        <x-input-error :messages="$errors->get('adjustments.'.$index.'.akun_id')" class="mt-1" />
+                                    </div>
+                                    <div>
+                                        <x-input-label for="adjustment-note-{{ $index }}" :value="__('Keterangan / referensi')" />
+                                        <div class="mt-1 flex gap-2">
+                                            <x-text-input id="adjustment-note-{{ $index }}" class="block w-full" type="text" wire:model="adjustments.{{ $index }}.keterangan" />
+                                            <button type="button" wire:click="removeAdjustment({{ $index }})" class="rounded px-2 text-sm text-red-600 hover:bg-red-50">Hapus</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
                     <div>
                         <x-input-label for="cash_account_id" :value="__('Rekening Kas')" />
                         <select id="cash_account_id" wire:model="cashAccountId"
@@ -293,6 +365,22 @@
                             placeholder="Catatan tambahan..." />
                         <x-input-error :messages="$errors->get('keterangan')" class="mt-2" />
                     </div>
+                    @if ($this->isLinkedArAp() && (($jenis === 'masuk' && $receivableId) || ($jenis === 'keluar' && $payableId)))
+                        @php
+                            $selectedInvoice = $jenis === 'masuk'
+                                ? $this->outstandingReceivables()->firstWhere('id', $receivableId)
+                                : $this->outstandingPayables()->firstWhere('id', $payableId);
+                            $cashAmount = (float) $nominal;
+                            $adjustmentTotal = collect($adjustments)->sum(fn ($adjustment) => (float) ($adjustment['nominal'] ?? 0));
+                            $applied = $cashAmount + $adjustmentTotal;
+                            $balanceAfter = max(0, (float) ($selectedInvoice?->sisa ?? 0) - $applied);
+                        @endphp
+                        <div class="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
+                            Total pelunasan: <strong>Rp {{ number_format($applied, 0, ',', '.') }}</strong>
+                            (kas {{ format_idr($cashAmount) }} + penyesuaian {{ format_idr($adjustmentTotal) }}).
+                            Sisa: <strong>{{ format_idr($balanceAfter) }}</strong> — {{ $balanceAfter <= 0 ? 'Lunas' : 'Dibayar sebagian' }}.
+                        </div>
+                    @endif
                 </div>
             </div>
 

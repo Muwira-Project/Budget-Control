@@ -10,6 +10,7 @@ use App\Livewire\Payables\Create as CreatePayable;
 use App\Livewire\Projects\Create as CreateProject;
 use App\Livewire\Receivables\Create as CreateReceivable;
 use App\Models\Akun;
+use App\Enums\JenisAkun;
 use App\Models\MasterItem;
 use App\Models\MasterType;
 use App\Models\Payable;
@@ -39,7 +40,6 @@ class NonProjectApArAndFixesTest extends TestCase
         Livewire::test(CreateProject::class)
             ->set('kode', 'PRJ-TEST-DRAFT')
             ->set('nama', 'Project Draft Test')
-            ->set('jenis', 'barang')
             ->set('status', 'draft')
             ->call('save')
             ->assertHasNoErrors()
@@ -129,6 +129,7 @@ class NonProjectApArAndFixesTest extends TestCase
     {
         $rec = Receivable::create([
             'project_id' => null,
+            'akun_id' => Akun::factory()->create(['jenis_akun' => JenisAkun::Pendapatan])->id,
             'tanggal' => '2026-09-11',
             'nominal' => 10000000,
             'nominal_dibayar' => 0,
