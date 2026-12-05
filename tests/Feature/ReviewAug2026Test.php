@@ -46,7 +46,7 @@ class ReviewAug2026Test extends TestCase
     public function test_manual_cash_out_requires_expense_account(): void
     {
         $admin = User::factory()->admin()->create();
-        $akun = Akun::factory()->create();
+        $akun = Akun::factory()->create(['jenis_akun' => 'pengeluaran']);
 
         Livewire::actingAs($admin)
             ->test(CreateCashflow::class)
