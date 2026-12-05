@@ -133,7 +133,7 @@ class ProjectImport extends BaseImport
                 'qty' => $qty,
                 'satuan' => $satuan ?: null,
                 'harga_satuan' => $hargaSatuan,
-                'pajak' => $pajak ?? 0,
+                'pajak' => $pajak,
                 'tanggal_mulai' => $tanggalMulai !== '' ? $tanggalMulai : null,
                 'target_selesai' => $targetSelesai !== '' ? $targetSelesai : null,
                 'status' => $status,
