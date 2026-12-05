@@ -9,8 +9,8 @@
 
 @php
 $classes = $active
-    ? 'group flex items-center gap-3 rounded-lg bg-brand-500/15 px-3 py-2.5 text-sm font-semibold text-white ring-1 ring-inset ring-brand-400/25'
-    : 'group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-white/5 hover:text-white';
+    ? 'group flex items-center gap-3 rounded-xl bg-gradient-to-b from-brand-500/30 to-brand-600/20 px-3 py-2.5 text-sm font-semibold text-white shadow-[0_4px_12px_-2px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.22)] ring-1 ring-inset ring-brand-400/35'
+    : 'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-white/5 hover:text-white';
 @endphp
 
 @if ($disabled)

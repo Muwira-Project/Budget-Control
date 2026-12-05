@@ -90,7 +90,7 @@ new class extends Component
 }" x-init="init()">
     {{-- Desktop Sidebar --}}
     <aside
-        class="fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-white/5 bg-brand-950 transition-all duration-300 lg:flex"
+        class="fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-white/10 bg-gradient-to-b from-brand-950 via-brand-950 to-brand-900 shadow-[4px_0_24px_-4px_rgba(5,43,30,0.25)] transition-all duration-300 lg:flex"
         :class="collapsed ? 'w-[68px]' : 'w-[248px]'">
         <div class="flex h-16 shrink-0 items-center justify-between border-b border-white/5 px-4">
             <a href="{{ route('dashboard') }}" wire:navigate class="flex items-center gap-3 overflow-hidden">
@@ -205,7 +205,7 @@ new class extends Component
                 {{-- Profile --}}
                 <div x-data="{ profileOpen: false }" @click.outside="profileOpen = false" class="relative">
                     <button type="button" @click="profileOpen = ! profileOpen" class="flex items-center gap-2 rounded-full p-1 transition hover:bg-slate-100" aria-label="Profile menu">
-                        <span class="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white shadow-sm">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
+                        <span class="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-b from-brand-500 to-brand-600 text-sm font-bold text-white shadow-[0_3px_0_0_#0f5b3f,0_6px_12px_-2px_rgba(18,144,92,0.35),inset_0_1px_0_rgba(255,255,255,0.35)]">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
                         <x-icon name="chevron-down" class="hidden h-4 w-4 text-slate-400 sm:block" x-bind:class="profileOpen ? 'rotate-180' : ''" />
                     </button>
 
