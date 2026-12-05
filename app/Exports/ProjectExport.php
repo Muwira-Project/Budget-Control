@@ -73,7 +73,6 @@ class ProjectExport implements FromCollection, WithHeadings, WithMapping
             'Project Category',
             'Sub Work',
             'Period',
-            'Type',
             'Qty',
             'Unit',
             'Unit Price',
