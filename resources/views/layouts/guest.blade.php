@@ -17,14 +17,14 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans text-gray-900 antialiased">
-        <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 bg-gray-100">
+        <div class="flex min-h-screen flex-col items-center bg-gradient-to-br from-slate-100 via-emerald-50/40 to-slate-100 px-4 pt-6 sm:justify-center sm:pt-0">
             <div>
-                <a href="/" wire:navigate>
-                    <x-application-logo class="w-20 h-20 fill-current text-gray-500" />
+                <a href="/" wire:navigate class="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-b from-white to-slate-50 p-3 shadow-[0_10px_24px_-6px_rgba(15,23,42,0.14),0_2px_4px_rgba(15,23,42,0.06),inset_0_2px_0_#ffffff] ring-1 ring-slate-200/80">
+                    <x-application-logo class="h-10 w-10 fill-current text-brand-600" />
                 </a>
             </div>
 
-            <div class="w-full sm:max-w-md mt-6 px-6 py-4 bg-white shadow-md overflow-hidden sm:rounded-lg">
+            <div class="mt-6 w-full overflow-hidden rounded-3xl border border-white/90 bg-gradient-to-b from-white to-slate-50/90 px-6 py-6 shadow-[0_24px_48px_-12px_rgba(5,43,30,0.12),0_10px_20px_-8px_rgba(15,23,42,0.06),inset_0_2px_0_0_rgba(255,255,255,0.95)] ring-1 ring-slate-200/70 sm:max-w-md sm:px-8">
                 {{ $slot }}
             </div>
         </div>

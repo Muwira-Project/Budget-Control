@@ -31,9 +31,9 @@ export default {
                 },
             },
             boxShadow: {
-                card: '0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.04)',
-                'card-hover': '0 2px 4px -1px rgb(15 23 42 / 0.05), 0 8px 24px -6px rgb(15 23 42 / 0.08)',
-                topbar: '0 1px 2px 0 rgb(15 23 42 / 0.03)',
+                card: '0 10px 25px -8px rgba(5, 43, 30, 0.08), 0 4px 10px -4px rgba(15, 23, 42, 0.04), inset 0 2px 0 0 rgba(255, 255, 255, 0.95)',
+                'card-hover': '0 18px 36px -10px rgba(5, 43, 30, 0.14), 0 8px 16px -6px rgba(15, 23, 42, 0.06), inset 0 2px 0 0 rgba(255, 255, 255, 1)',
+                topbar: '0 6px 20px -6px rgba(15, 23, 42, 0.07), inset 0 -1px 0 0 rgba(255, 255, 255, 0.8)',
             },
             borderRadius: {
                 card: '0.875rem',

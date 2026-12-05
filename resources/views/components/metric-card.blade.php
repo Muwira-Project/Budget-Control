@@ -30,7 +30,7 @@ $displayHint = $hint ? str_replace('Rp ', "Rp\u{00A0}", $hint) : null;
     <div class="p-4 sm:p-5">
         <div class="flex min-w-0 items-start justify-between gap-3">
             <p class="line-clamp-2 min-w-0 text-[11px] font-semibold uppercase leading-4 tracking-wider text-slate-500" title="{{ $label }}">{{ $label }}</p>
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {{ $tone['bg'] }} {{ $tone['icon'] }} ring-1 {{ $tone['ring'] }}">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {{ $tone['bg'] }} {{ $tone['icon'] }} shadow-[0_6px_14px_-4px_rgba(15,23,42,0.12),inset_0_2px_0_rgba(255,255,255,0.85)] ring-1 {{ $tone['ring'] }}">
                 <x-icon :name="$icon" class="h-5 w-5" />
             </span>
         </div>

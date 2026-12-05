@@ -65,7 +65,7 @@ $maxWidth = [
 
     <div
         x-show="show"
-        class="mb-6 bg-white rounded-lg overflow-hidden shadow-xl transform transition-all sm:w-full {{ $maxWidth }} sm:mx-auto"
+        class="mb-6 transform overflow-hidden rounded-3xl border border-white/90 bg-gradient-to-b from-white to-slate-50/90 shadow-[0_24px_48px_-12px_rgba(5,43,30,0.22),inset_0_2px_0_0_rgba(255,255,255,0.95)] ring-1 ring-slate-200/80 transition-all sm:mx-auto sm:w-full {{ $maxWidth }}"
         x-transition:enter="ease-out duration-300"
         x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
         x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"

@@ -349,6 +349,7 @@ class ReceivableService
             'keterangan' => 'Receivable from contract '.$project->kode,
             'pihak_type_id' => $project->customer_type_id ?? null,
             'pihak_item_id' => $project->customer_item_id ?? null,
+            'akun_id' => $this->getDefaultIncomeAccountId(),
         ]);
 
         // Create linked Cashflow for the new Receivable (Cash In / Pendapatan)
@@ -369,6 +370,11 @@ class ReceivableService
         $sequence = NumberSequence::next('receivable_invoice', $year);
 
         return sprintf('INV-%s-%04d', $year, $sequence);
+    }
+
+    private function getDefaultIncomeAccountId(): ?int
+    {
+        return Akun::where('jenis_akun', JenisAkun::Pendapatan)->value('id');
     }
 
     private function ensureIncomeAccount(?int $akunId): void

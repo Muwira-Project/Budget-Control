@@ -32,10 +32,10 @@ new #[Layout('layouts.auth')] class extends Component
         <div>
             <x-input-label for="email" :value="__('Email')" />
             <div class="relative mt-1.5">
-                <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-gray-400">
+                <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-400">
                     <x-icon name="user" class="h-5 w-5" />
                 </span>
-                <x-text-input wire:model="form.email" id="email" class="block h-12 w-full pl-10" type="email" name="email" required autofocus autocomplete="username" placeholder="name@example.com" />
+                <x-text-input wire:model="form.email" id="email" class="block h-12 w-full rounded-xl border-slate-200/90 bg-slate-50/75 pl-11 shadow-[inset_0_2px_4px_rgba(15,23,42,0.05),0_1px_0_rgba(255,255,255,0.9)] transition-all focus:bg-white focus:ring-4 focus:ring-brand-500/15 focus:shadow-[0_4px_14px_-4px_rgba(18,144,92,0.2)]" type="email" name="email" required autofocus autocomplete="username" placeholder="name@example.com" />
             </div>
             <x-input-error :messages="$errors->get('form.email')" class="mt-2" />
         </div>
@@ -44,16 +44,16 @@ new #[Layout('layouts.auth')] class extends Component
         <div x-data="{ show: false }">
             <x-input-label for="password" :value="__('Password')" />
             <div class="relative mt-1.5">
-                <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-gray-400">
+                <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-400">
                     <x-icon name="lock-closed" class="h-5 w-5" />
                 </span>
                 <input
                     wire:model="form.password"
                     id="password"
-                    class="block h-12 w-full rounded-lg border-slate-200 pl-10 pr-10 shadow-sm transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
+                    class="block h-12 w-full rounded-xl border-slate-200/90 bg-slate-50/75 pl-11 pr-11 shadow-[inset_0_2px_4px_rgba(15,23,42,0.05),0_1px_0_rgba(255,255,255,0.9)] transition-all placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/15 focus:shadow-[0_4px_14px_-4px_rgba(18,144,92,0.2)]"
                     x-bind:type="show ? 'text' : 'password'"
                     name="password" required autocomplete="current-password" placeholder="Enter your password" />
-                <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 transition hover:text-gray-600" :aria-label="show ? 'Hide password' : 'Show password'">
+                <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400 transition hover:text-slate-600" :aria-label="show ? 'Hide password' : 'Show password'">
                     <x-icon name="eye" x-show="!show" class="h-5 w-5" />
                     <x-icon name="eye-slash" x-show="show" x-cloak class="h-5 w-5" />
                 </button>
@@ -64,7 +64,7 @@ new #[Layout('layouts.auth')] class extends Component
         <!-- Remember Me + Forgot -->
         <div class="flex items-center justify-between">
             <label for="remember" class="inline-flex items-center">
-                <input wire:model="form.remember" id="remember" type="checkbox" class="rounded border-slate-300 text-brand-600 shadow-sm focus:ring-brand-500" name="remember">
+                <input wire:model="form.remember" id="remember" type="checkbox" class="rounded-md border-slate-300 text-brand-600 shadow-[inset_0_1px_2px_rgba(15,23,42,0.08)] focus:ring-brand-500" name="remember">
                 <span class="ms-2 text-sm text-gray-600">{{ __('Remember me') }}</span>
             </label>
 
@@ -75,7 +75,7 @@ new #[Layout('layouts.auth')] class extends Component
             @endif
         </div>
 
-        <x-primary-button class="h-12 w-full justify-center">
+        <x-primary-button class="h-12 w-full justify-center rounded-xl bg-gradient-to-b from-brand-500 to-brand-600 shadow-[0_5px_0_0_#0f5b3f,0_12px_20px_-6px_rgba(18,144,92,0.45),inset_0_1px_0_0_rgba(255,255,255,0.35)] transition-all duration-150 hover:-translate-y-0.5 hover:from-brand-400 hover:to-brand-600 hover:shadow-[0_6px_0_0_#0f5b3f,0_16px_24px_-6px_rgba(18,144,92,0.5),inset_0_1px_0_0_rgba(255,255,255,0.4)] active:translate-y-1 active:shadow-[0_2px_0_0_#0f5b3f,0_4px_10px_-4px_rgba(18,144,92,0.4)]">
             {{ __('Sign in') }}
         </x-primary-button>
 
